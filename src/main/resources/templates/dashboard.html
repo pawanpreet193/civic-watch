@@ -403,6 +403,10 @@
                     <div class="complaint-status" 
                          th:classappend="${'status-' + #strings.toLowerCase(#strings.replace(complaint.status.name(), '_', '-'))}"
                          th:text="${#strings.replace(complaint.status.name(), '_', ' ')}">Status</div>
+
+                    <div class="complaint-description" style="margin-top: 15px; color: #444; font-size: 1rem;" th:text="${complaint.description}">
+<!--                        Complaint description goes here...-->
+                    </div>
                     
                     <!-- Official View: Complainer Details -->
                     <div class="complainer-info" th:if="${isOfficial}">

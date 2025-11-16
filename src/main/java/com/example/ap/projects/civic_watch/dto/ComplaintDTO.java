@@ -23,7 +23,9 @@ public class ComplaintDTO {
     
     @NotNull(message = "Category is required")
     private ComplaintCategory category;
-    
+
+    private String description;
+
     private ComplaintStatus status;
     
     private List<String> photos = new ArrayList<>(); // S3 keys

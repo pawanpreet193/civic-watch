@@ -33,6 +33,9 @@ public class Complaint {
     @Enumerated(EnumType.STRING)
     private ComplaintCategory category;
 
+    @Column(name = "description", columnDefinition = "TEXT")
+    private String description;
+
     @Column(name = "status", nullable = false)
     @Enumerated(EnumType.STRING)
     private ComplaintStatus status = ComplaintStatus.PENDING;

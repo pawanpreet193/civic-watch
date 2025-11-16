@@ -49,6 +49,7 @@ public class ComplaintServiceImpl implements ComplaintService {
         Complaint complaint = new Complaint();
         complaint.setUser(user);
         complaint.setCategory(complaintDTO.getCategory());
+        complaint.setDescription((complaintDTO.getDescription()));
         complaint.setStatus(ComplaintStatus.PENDING); // Default status
         complaint.setPhotos(s3Keys);
 
@@ -83,6 +84,7 @@ public class ComplaintServiceImpl implements ComplaintService {
                     ComplaintDTO dto = modelMapper.map(complaint, ComplaintDTO.class);
                     dto.setUserId(complaint.getUser().getUserId());
                     dto.setStatus(complaint.getStatus());
+                    dto.setDescription(complaint.getDescription());
                     // Add complainer details for official view
                     User user = complaint.getUser();
                     dto.setComplainerUsername(user.getUsername());
