@@ -1,6 +1,7 @@
 package com.example.ap.projects.civic_watch.entity;
 
 import com.example.ap.projects.civic_watch.utils.ComplaintCategory;
+import com.example.ap.projects.civic_watch.utils.ComplaintStatus;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -31,6 +32,10 @@ public class Complaint {
     @Column(name = "category", nullable = false)
     @Enumerated(EnumType.STRING)
     private ComplaintCategory category;
+
+    @Column(name = "status", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private ComplaintStatus status = ComplaintStatus.PENDING;
 
     @ElementCollection
     @CollectionTable(name = "complaint_photos", joinColumns = @JoinColumn(name = "complaint_id"))

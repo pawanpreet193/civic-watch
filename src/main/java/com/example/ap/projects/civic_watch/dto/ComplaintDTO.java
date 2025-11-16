@@ -1,6 +1,7 @@
 package com.example.ap.projects.civic_watch.dto;
 
 import com.example.ap.projects.civic_watch.utils.ComplaintCategory;
+import com.example.ap.projects.civic_watch.utils.ComplaintStatus;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -23,10 +24,19 @@ public class ComplaintDTO {
     @NotNull(message = "Category is required")
     private ComplaintCategory category;
     
-    private List<String> photos = new ArrayList<>();
+    private ComplaintStatus status;
+    
+    private List<String> photos = new ArrayList<>(); // S3 keys
+    
+    private List<String> photoUrls = new ArrayList<>(); // Presigned URLs for viewing
     
     private LocalDateTime createdAt;
     
     private LocalDateTime updatedAt;
+    
+    // Additional fields for official view
+    private String complainerUsername;
+    private String complainerEmail;
+    private String complainerContactNumber;
 }
 

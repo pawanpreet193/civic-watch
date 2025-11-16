@@ -7,6 +7,7 @@ import com.example.ap.projects.civic_watch.repository.ComplaintRepository;
 import com.example.ap.projects.civic_watch.repository.UserRepository;
 import com.example.ap.projects.civic_watch.service.ComplaintService;
 import com.example.ap.projects.civic_watch.service.S3Service;
+import com.example.ap.projects.civic_watch.utils.ComplaintStatus;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
@@ -48,6 +49,7 @@ public class ComplaintServiceImpl implements ComplaintService {
         Complaint complaint = new Complaint();
         complaint.setUser(user);
         complaint.setCategory(complaintDTO.getCategory());
+        complaint.setStatus(ComplaintStatus.PENDING); // Default status
         complaint.setPhotos(s3Keys);
 
         // Save complaint
@@ -56,6 +58,7 @@ public class ComplaintServiceImpl implements ComplaintService {
         // Convert to DTO and return
         ComplaintDTO result = modelMapper.map(savedComplaint, ComplaintDTO.class);
         result.setUserId(savedComplaint.getUser().getUserId());
+        result.setStatus(savedComplaint.getStatus());
         return result;
     }
 
@@ -66,6 +69,29 @@ public class ComplaintServiceImpl implements ComplaintService {
                 .map(complaint -> {
                     ComplaintDTO dto = modelMapper.map(complaint, ComplaintDTO.class);
                     dto.setUserId(complaint.getUser().getUserId());
+                    dto.setStatus(complaint.getStatus());
+                    return dto;
+                })
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<ComplaintDTO> getAllComplaints() {
+        List<Complaint> complaints = complaintRepository.findAll();
+        return complaints.stream()
+                .map(complaint -> {
+                    ComplaintDTO dto = modelMapper.map(complaint, ComplaintDTO.class);
+                    dto.setUserId(complaint.getUser().getUserId());
+                    dto.setStatus(complaint.getStatus());
+                    // Add complainer details for official view
+                    User user = complaint.getUser();
+                    dto.setComplainerUsername(user.getUsername());
+                    dto.setComplainerEmail(user.getEmail());
+                    dto.setComplainerContactNumber(user.getContactNumber());
+                    // Generate presigned URLs for photos
+                    if (complaint.getPhotos() != null && !complaint.getPhotos().isEmpty()) {
+                        dto.setPhotoUrls(s3Service.generatePresignedUrls(complaint.getPhotos()));
+                    }
                     return dto;
                 })
                 .collect(Collectors.toList());
@@ -77,6 +103,21 @@ public class ComplaintServiceImpl implements ComplaintService {
                 .orElseThrow(() -> new RuntimeException("Complaint not found with ID: " + complaintId));
         ComplaintDTO dto = modelMapper.map(complaint, ComplaintDTO.class);
         dto.setUserId(complaint.getUser().getUserId());
+        dto.setStatus(complaint.getStatus());
+        return dto;
+    }
+
+    @Transactional
+    @Override
+    public ComplaintDTO updateComplaintStatus(int complaintId, ComplaintStatus status) {
+        Complaint complaint = complaintRepository.findById(complaintId)
+                .orElseThrow(() -> new RuntimeException("Complaint not found with ID: " + complaintId));
+        complaint.setStatus(status);
+        Complaint updatedComplaint = complaintRepository.save(complaint);
+        
+        ComplaintDTO dto = modelMapper.map(updatedComplaint, ComplaintDTO.class);
+        dto.setUserId(updatedComplaint.getUser().getUserId());
+        dto.setStatus(updatedComplaint.getStatus());
         return dto;
     }
 }

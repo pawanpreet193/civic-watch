@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Civic Watch</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            padding: 30px;
+            margin-bottom: 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-content h1 {
+            color: #333;
+            font-size: 2rem;
+            margin-bottom: 5px;
+        }
+
+        .header-content p {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .user-info {
+            text-align: right;
+        }
+
+        .user-info .username {
+            color: #333;
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        .user-info .logout-link {
+            color: #667eea;
+            text-decoration: none;
+            font-size: 0.9rem;
+            margin-top: 5px;
+            display: inline-block;
+        }
+
+        .user-info .logout-link:hover {
+            text-decoration: underline;
+        }
+
+        .stats-card {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            padding: 25px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .stats-card .count {
+            font-size: 3rem;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .stats-card .label {
+            color: #666;
+            font-size: 1.1rem;
+        }
+
+        .complaints-section {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            padding: 30px;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        .section-header h2 {
+            color: #333;
+            font-size: 1.5rem;
+        }
+
+        .add-complaint-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            font-size: 2rem;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+        }
+
+        .add-complaint-btn:hover {
+            transform: translateY(-3px) scale(1.1);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .complaints-list {
+            display: grid;
+            gap: 20px;
+        }
+
+        .complaint-card {
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s;
+            background: #f8f9fa;
+        }
+
+        .complaint-card:hover {
+            border-color: #667eea;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .complaint-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 15px;
+        }
+
+        .complaint-id {
+            font-size: 0.9rem;
+            color: #666;
+            font-weight: 500;
+        }
+
+        .complaint-id .id-value {
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .complaint-category {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .category-road-issue {
+            background: #ffeaa7;
+            color: #d63031;
+        }
+
+        .category-electricity {
+            background: #fdcb6e;
+            color: #e17055;
+        }
+
+        .category-infrastructure {
+            background: #74b9ff;
+            color: #2d3436;
+        }
+
+        .category-govt-service {
+            background: #a29bfe;
+            color: #2d3436;
+        }
+
+        .complaint-timestamp {
+            color: #666;
+            font-size: 0.9rem;
+            margin-top: 10px;
+        }
+
+        .complaint-timestamp .icon {
+            margin-right: 5px;
+        }
+
+        .complaint-status {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-top: 10px;
+        }
+
+        .status-pending {
+            background: #ffeaa7;
+            color: #d63031;
+        }
+
+        .status-in-progress {
+            background: #74b9ff;
+            color: #2d3436;
+        }
+
+        .status-resolved {
+            background: #00b894;
+            color: white;
+        }
+
+        .complainer-info {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .complainer-info-item {
+            color: #666;
+            font-size: 0.9rem;
+            margin-bottom: 5px;
+        }
+
+        .complainer-info-label {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .photo-gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .photo-gallery img {
+            width: 100%;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.3s;
+        }
+
+        .photo-gallery img:hover {
+            transform: scale(1.1);
+        }
+
+        .status-update-form {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .status-select {
+            padding: 8px 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+
+        .status-update-btn {
+            padding: 8px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .status-update-btn:hover {
+            background: #5568d3;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .empty-state-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+        }
+
+        .empty-state h3 {
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .empty-state p {
+            color: #999;
+        }
+
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #c3e6cb;
+            font-size: 0.95rem;
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .user-info {
+                text-align: center;
+                margin-top: 15px;
+            }
+
+            .section-header {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .add-complaint-btn {
+                width: 50px;
+                height: 50px;
+                font-size: 1.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="header-content">
+                <h1>Welcome to Civic Watch</h1>
+                <p>Your community complaint management system</p>
+            </div>
+            <div class="user-info">
+                <div class="username" th:text="${user.username}">Username</div>
+                <a th:href="@{/logout}" class="logout-link">Logout</a>
+            </div>
+        </div>
+
+        <!-- Success Message -->
+        <div th:if="${success}" class="success-message" th:text="${success}"></div>
+        
+        <!-- Error Message -->
+        <div th:if="${error != null or param.error != null}" class="error-message" style="background: #f8d7da; color: #721c24; padding: 15px 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #f5c6cb;">
+            <span th:if="${error != null}" th:text="${error}"></span>
+            <span th:if="${error == null and param.error != null}" th:text="${param.error[0]}"></span>
+        </div>
+
+        <!-- Stats Card -->
+        <div class="stats-card">
+            <div class="count" th:text="${complaintCount}">0</div>
+            <div class="label">Total Complaints</div>
+        </div>
+
+        <!-- Complaints Section -->
+        <div class="complaints-section">
+            <div class="section-header">
+                <h2 th:text="${isOfficial ? 'All Complaints' : 'My Complaints'}">My Complaints</h2>
+                <a th:if="${isLocalUser}" th:href="@{/complaint}" class="add-complaint-btn" title="Create New Complaint">+</a>
+            </div>
+
+            <div class="complaints-list" th:if="${complaints != null and !complaints.isEmpty()}">
+                <div class="complaint-card" th:each="complaint : ${complaints}">
+                    <div class="complaint-header">
+                        <div class="complaint-id">
+                            Complaint ID: <span class="id-value" th:text="${complaint.complaintId}">#123</span>
+                        </div>
+                        <span class="complaint-category" 
+                              th:classappend="${'category-' + #strings.toLowerCase(#strings.replace(complaint.category.name(), '_', '-'))}"
+                              th:text="${#strings.replace(complaint.category.name(), '_', ' ')}">Category</span>
+                    </div>
+                    <div class="complaint-timestamp">
+                        <span class="icon">📅</span>
+                        <span th:text="${#temporals.format(complaint.createdAt, 'dd MMM yyyy, hh:mm a')}">Date</span>
+                    </div>
+                    <div class="complaint-status" 
+                         th:classappend="${'status-' + #strings.toLowerCase(#strings.replace(complaint.status.name(), '_', '-'))}"
+                         th:text="${#strings.replace(complaint.status.name(), '_', ' ')}">Status</div>
+                    
+                    <!-- Official View: Complainer Details -->
+                    <div class="complainer-info" th:if="${isOfficial}">
+                        <div class="complainer-info-item">
+                            <span class="complainer-info-label">Complainer:</span>
+                            <span th:text="${complaint.complainerUsername}">Username</span>
+                        </div>
+                        <div class="complainer-info-item" th:if="${complaint.complainerEmail != null}">
+                            <span class="complainer-info-label">Email:</span>
+                            <span th:text="${complaint.complainerEmail}">Email</span>
+                        </div>
+                        <div class="complainer-info-item" th:if="${complaint.complainerContactNumber != null}">
+                            <span class="complainer-info-label">Contact:</span>
+                            <span th:text="${complaint.complainerContactNumber}">Contact</span>
+                        </div>
+                    </div>
+
+                    <!-- Official View: Photos -->
+                    <div th:if="${isOfficial and complaint.photoUrls != null and !complaint.photoUrls.isEmpty()}">
+                        <div class="complaint-timestamp">
+                            <span class="icon">📷</span>
+                            <span>Photos:</span>
+                        </div>
+                        <div class="photo-gallery">
+                            <img th:each="photoUrl : ${complaint.photoUrls}" 
+                                 th:src="${photoUrl}"
+                                 alt="Complaint Photo"
+                                 onerror="this.style.display='none'">
+                        </div>
+                    </div>
+
+                    <!-- Local User View: Photo Count -->
+                    <div class="complaint-timestamp" th:if="${!isOfficial and complaint.photos != null and !complaint.photos.isEmpty()}">
+                        <span class="icon">📷</span>
+                        <span th:text="${#lists.size(complaint.photos)} + ' photo(s)'">Photos</span>
+                    </div>
+
+                    <!-- Official View: Status Update Form -->
+                    <div class="status-update-form" th:if="${isOfficial}">
+                        <form th:action="@{/complaint/{id}/status(id=${complaint.complaintId})}" method="post">
+                            <select name="status" class="status-select" required>
+                                <option th:each="status : ${statuses}" 
+                                        th:value="${status}" 
+                                        th:selected="${complaint.status == status}"
+                                        th:text="${#strings.replace(status.name(), '_', ' ')}"></option>
+                            </select>
+                            <button type="submit" class="status-update-btn">Update Status</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="empty-state" th:if="${complaints == null or complaints.isEmpty()}">
+                <div class="empty-state-icon">📋</div>
+                <h3>No Complaints Yet</h3>
+                <p>Start by creating your first complaint using the + button above</p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
+
