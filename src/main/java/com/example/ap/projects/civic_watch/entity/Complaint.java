@@ -45,6 +45,12 @@ public class Complaint {
     @Column(name = "s3_key")
     private List<String> photos = new ArrayList<>();
 
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

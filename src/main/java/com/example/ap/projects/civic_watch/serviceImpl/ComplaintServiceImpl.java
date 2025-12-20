@@ -6,6 +6,7 @@ import com.example.ap.projects.civic_watch.entity.User;
 import com.example.ap.projects.civic_watch.repository.ComplaintRepository;
 import com.example.ap.projects.civic_watch.repository.UserRepository;
 import com.example.ap.projects.civic_watch.service.ComplaintService;
+import com.example.ap.projects.civic_watch.service.ComplaintUpvoteService;
 import com.example.ap.projects.civic_watch.service.S3Service;
 import com.example.ap.projects.civic_watch.utils.ComplaintStatus;
 import jakarta.transaction.Transactional;
@@ -25,6 +26,7 @@ public class ComplaintServiceImpl implements ComplaintService {
     private final UserRepository userRepository;
     private final S3Service s3Service;
     private final ModelMapper modelMapper;
+    private final ComplaintUpvoteService complaintUpvoteService;
 
     @Transactional
     @Override
@@ -52,6 +54,9 @@ public class ComplaintServiceImpl implements ComplaintService {
         complaint.setDescription((complaintDTO.getDescription()));
         complaint.setStatus(ComplaintStatus.PENDING); // Default status
         complaint.setPhotos(s3Keys);
+        // Set location if provided
+        complaint.setLatitude(complaintDTO.getLatitude());
+        complaint.setLongitude(complaintDTO.getLongitude());
 
         // Save complaint
         Complaint savedComplaint = complaintRepository.save(complaint);
@@ -60,6 +65,11 @@ public class ComplaintServiceImpl implements ComplaintService {
         ComplaintDTO result = modelMapper.map(savedComplaint, ComplaintDTO.class);
         result.setUserId(savedComplaint.getUser().getUserId());
         result.setStatus(savedComplaint.getStatus());
+        // Add upvote count (will be 0 for new complaint)
+        result.setUpvoteCount(0L);
+        // Add location data
+        result.setLatitude(savedComplaint.getLatitude());
+        result.setLongitude(savedComplaint.getLongitude());
         return result;
     }
 
@@ -71,6 +81,11 @@ public class ComplaintServiceImpl implements ComplaintService {
                     ComplaintDTO dto = modelMapper.map(complaint, ComplaintDTO.class);
                     dto.setUserId(complaint.getUser().getUserId());
                     dto.setStatus(complaint.getStatus());
+                    // Add upvote count
+                    dto.setUpvoteCount(complaintUpvoteService.getUpvoteCount(complaint.getComplaintId()));
+                    // Add location data
+                    dto.setLatitude(complaint.getLatitude());
+                    dto.setLongitude(complaint.getLongitude());
                     return dto;
                 })
                 .collect(Collectors.toList());
@@ -94,6 +109,11 @@ public class ComplaintServiceImpl implements ComplaintService {
                     if (complaint.getPhotos() != null && !complaint.getPhotos().isEmpty()) {
                         dto.setPhotoUrls(s3Service.generatePresignedUrls(complaint.getPhotos()));
                     }
+                    // Add upvote count
+                    dto.setUpvoteCount(complaintUpvoteService.getUpvoteCount(complaint.getComplaintId()));
+                    // Add location data
+                    dto.setLatitude(complaint.getLatitude());
+                    dto.setLongitude(complaint.getLongitude());
                     return dto;
                 })
                 .collect(Collectors.toList());
@@ -106,6 +126,11 @@ public class ComplaintServiceImpl implements ComplaintService {
         ComplaintDTO dto = modelMapper.map(complaint, ComplaintDTO.class);
         dto.setUserId(complaint.getUser().getUserId());
         dto.setStatus(complaint.getStatus());
+        // Add upvote count
+        dto.setUpvoteCount(complaintUpvoteService.getUpvoteCount(complaint.getComplaintId()));
+        // Add location data
+        dto.setLatitude(complaint.getLatitude());
+        dto.setLongitude(complaint.getLongitude());
         return dto;
     }
 
@@ -120,6 +145,8 @@ public class ComplaintServiceImpl implements ComplaintService {
         ComplaintDTO dto = modelMapper.map(updatedComplaint, ComplaintDTO.class);
         dto.setUserId(updatedComplaint.getUser().getUserId());
         dto.setStatus(updatedComplaint.getStatus());
+        // Add upvote count
+        dto.setUpvoteCount(complaintUpvoteService.getUpvoteCount(updatedComplaint.getComplaintId()));
         return dto;
     }
 }

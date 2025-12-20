@@ -4,6 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard - Civic Watch</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+          crossorigin=""/>
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+            crossorigin=""></script>
     <style>
         * {
             margin: 0;
@@ -326,6 +334,80 @@
             font-size: 0.95rem;
         }
 
+        .upvote-section {
+            margin-top: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding-top: 15px;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .upvote-btn {
+            padding: 8px 16px;
+            background: #f0f0f0;
+            color: #667eea;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.3s;
+        }
+
+        .upvote-btn:hover {
+            background: #667eea;
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(102, 126, 234, 0.3);
+        }
+
+        .upvote-btn.upvoted {
+            background: #667eea;
+            color: white;
+        }
+
+        .upvote-count {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .upvote-count .icon {
+            font-size: 1.2rem;
+        }
+
+        .sort-options {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .sort-label {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .sort-select {
+            padding: 8px 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+
+        .sort-select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
         @media (max-width: 768px) {
             .header {
                 flex-direction: column;
@@ -379,6 +461,14 @@
             <div class="label">Total Complaints</div>
         </div>
 
+        <!-- Map Section (Official View Only) -->
+        <div th:if="${isOfficial}" class="complaints-section" style="margin-bottom: 30px;">
+            <div class="section-header">
+                <h2>Complaints Map</h2>
+            </div>
+            <div id="complaintsMap" style="height: 400px; border-radius: 12px; overflow: hidden;"></div>
+        </div>
+
         <!-- Complaints Section -->
         <div class="complaints-section">
             <div class="section-header">
@@ -386,7 +476,17 @@
                 <a th:if="${isLocalUser}" th:href="@{/complaint}" class="add-complaint-btn" title="Create New Complaint">+</a>
             </div>
 
-            <div class="complaints-list" th:if="${complaints != null and !complaints.isEmpty()}">
+            <!-- Sort Options -->
+            <div class="sort-options">
+                <label class="sort-label" for="sortBy">Sort by:</label>
+                <select id="sortBy" class="sort-select" onchange="window.location.href='?sort=' + this.value">
+                    <option value="newest" th:selected="${currentSort == 'newest'}">Newest First</option>
+                    <option value="oldest" th:selected="${currentSort == 'oldest'}">Oldest First</option>
+                    <option value="mostUpvoted" th:selected="${currentSort == 'mostUpvoted'}">Most Upvoted</option>
+                </select>
+            </div>
+
+            <div class="complaints-list" id="complaintsList" th:if="${complaints != null and !complaints.isEmpty()}">
                 <div class="complaint-card" th:each="complaint : ${complaints}">
                     <div class="complaint-header">
                         <div class="complaint-id">
@@ -444,6 +544,24 @@
                         <span th:text="${#lists.size(complaint.photos)} + ' photo(s)'">Photos</span>
                     </div>
 
+                    <!-- Upvote Section -->
+                    <div class="upvote-section">
+                        <form th:action="@{/complaint/{id}/upvote(id=${complaint.complaintId})}" method="post" style="margin: 0;">
+                            <button type="submit" 
+                                    class="upvote-btn"
+                                    th:classappend="${complaint.hasUpvoted ? 'upvoted' : ''}"
+                                    th:title="${complaint.hasUpvoted ? 'Remove upvote' : 'Upvote this complaint'}">
+                                <span th:text="${complaint.hasUpvoted ? '👍' : '👍'}">👍</span>
+                                <span th:text="${complaint.hasUpvoted ? 'Upvoted' : 'Upvote'}">Upvote</span>
+                            </button>
+                        </form>
+                        <div class="upvote-count">
+                            <span class="icon">👍</span>
+                            <span th:text="${complaint.upvoteCount != null ? complaint.upvoteCount : 0}">0</span>
+                            <span>upvote<span th:if="${complaint.upvoteCount != null and complaint.upvoteCount != 1}">s</span></span>
+                        </div>
+                    </div>
+
                     <!-- Official View: Status Update Form -->
                     <div class="status-update-form" th:if="${isOfficial}">
                         <form th:action="@{/complaint/{id}/status(id=${complaint.complaintId})}" method="post">
@@ -466,6 +584,66 @@
             </div>
         </div>
     </div>
+
+    <script th:if="${isOfficial}">
+        // Initialize map
+        const map = L.map('complaintsMap').setView([20.5937, 78.9629], 5); // Default to India center
+
+        // Add OpenStreetMap tile layer
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors',
+            maxZoom: 19
+        }).addTo(map);
+
+        // Fetch complaints data and add markers
+        fetch('/complaints/map')
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Failed to fetch complaints');
+                }
+                return response.json();
+            })
+            .then(complaints => {
+                if (complaints.length === 0) {
+                    document.getElementById('complaintsMap').innerHTML = 
+                        '<div style="padding: 20px; text-align: center; color: #666;">No complaints with location data available.</div>';
+                    return;
+                }
+
+                // Adjust map bounds to fit all markers
+                const bounds = [];
+                
+                complaints.forEach(complaint => {
+                    if (complaint.latitude && complaint.longitude) {
+                        const marker = L.marker([complaint.latitude, complaint.longitude]).addTo(map);
+                        
+                        // Create popup content
+                        const popupContent = `
+                            <div style="min-width: 200px;">
+                                <h4 style="margin: 0 0 10px 0; color: #667eea;">Complaint #${complaint.complaintId}</h4>
+                                <p style="margin: 5px 0;"><strong>Category:</strong> ${complaint.category || 'N/A'}</p>
+                                <p style="margin: 5px 0;"><strong>Status:</strong> ${complaint.status || 'N/A'}</p>
+                                <p style="margin: 5px 0;"><strong>Upvotes:</strong> ${complaint.upvoteCount || 0}</p>
+                                ${complaint.description ? `<p style="margin: 5px 0; font-size: 0.9rem; color: #666;">${complaint.description.substring(0, 100)}${complaint.description.length > 100 ? '...' : ''}</p>` : ''}
+                            </div>
+                        `;
+                        marker.bindPopup(popupContent);
+                        
+                        bounds.push([complaint.latitude, complaint.longitude]);
+                    }
+                });
+
+                // Fit map to show all markers
+                if (bounds.length > 0) {
+                    map.fitBounds(bounds, { padding: [50, 50] });
+                }
+            })
+            .catch(error => {
+                console.error('Error loading map:', error);
+                document.getElementById('complaintsMap').innerHTML = 
+                    '<div style="padding: 20px; text-align: center; color: #e74c3c;">Error loading map. Please refresh the page.</div>';
+            });
+    </script>
 </body>
 </html>
 

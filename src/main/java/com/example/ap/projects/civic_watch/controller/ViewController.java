@@ -1,10 +1,12 @@
 package com.example.ap.projects.civic_watch.controller;
 
 import com.example.ap.projects.civic_watch.dto.ComplaintDTO;
+import com.example.ap.projects.civic_watch.dto.ComplaintMapDTO;
 import com.example.ap.projects.civic_watch.dto.UserDTO;
 import com.example.ap.projects.civic_watch.entity.User;
 import com.example.ap.projects.civic_watch.repository.UserRepository;
 import com.example.ap.projects.civic_watch.service.ComplaintService;
+import com.example.ap.projects.civic_watch.service.ComplaintUpvoteService;
 import com.example.ap.projects.civic_watch.service.UserService;
 import com.example.ap.projects.civic_watch.utils.ComplaintCategory;
 import com.example.ap.projects.civic_watch.utils.ComplaintStatus;
@@ -23,10 +25,12 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Controller
 @RequiredArgsConstructor
@@ -34,6 +38,7 @@ public class ViewController {
 
     private final UserService userService;
     private final ComplaintService complaintService;
+    private final ComplaintUpvoteService complaintUpvoteService;
     private final UserRepository userRepository;
 
     @GetMapping("/register")
@@ -100,7 +105,8 @@ public class ViewController {
     }
 
     @GetMapping("/dashboard")
-    public String showDashboard(Model model, Authentication authentication) {
+    public String showDashboard(@RequestParam(value = "sort", defaultValue = "newest") String sort,
+                               Model model, Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
             return "redirect:/login";
         }
@@ -122,13 +128,41 @@ public class ViewController {
             complaints = complaintService.getComplaintsByUserId(user.getUserId());
         }
         
-        // Sort by creation date (newest first)
-        complaints.sort((a, b) -> {
-            if (a.getCreatedAt() == null && b.getCreatedAt() == null) return 0;
-            if (a.getCreatedAt() == null) return 1;
-            if (b.getCreatedAt() == null) return -1;
-            return b.getCreatedAt().compareTo(a.getCreatedAt());
-        });
+        // Populate hasUpvoted for each complaint
+        for (ComplaintDTO complaint : complaints) {
+            complaint.setHasUpvoted(complaintUpvoteService.hasUserUpvoted(
+                complaint.getComplaintId(), 
+                user.getUserId()
+            ));
+        }
+        
+        // Sort complaints based on sort parameter
+        switch (sort) {
+            case "oldest":
+                complaints.sort((a, b) -> {
+                    if (a.getCreatedAt() == null && b.getCreatedAt() == null) return 0;
+                    if (a.getCreatedAt() == null) return -1;
+                    if (b.getCreatedAt() == null) return 1;
+                    return a.getCreatedAt().compareTo(b.getCreatedAt());
+                });
+                break;
+            case "mostUpvoted":
+                complaints.sort((a, b) -> {
+                    long aCount = a.getUpvoteCount() != null ? a.getUpvoteCount() : 0L;
+                    long bCount = b.getUpvoteCount() != null ? b.getUpvoteCount() : 0L;
+                    return Long.compare(bCount, aCount); // Descending order
+                });
+                break;
+            case "newest":
+            default:
+                complaints.sort((a, b) -> {
+                    if (a.getCreatedAt() == null && b.getCreatedAt() == null) return 0;
+                    if (a.getCreatedAt() == null) return 1;
+                    if (b.getCreatedAt() == null) return -1;
+                    return b.getCreatedAt().compareTo(a.getCreatedAt());
+                });
+                break;
+        }
 
         model.addAttribute("user", user);
         model.addAttribute("complaints", complaints);
@@ -136,6 +170,7 @@ public class ViewController {
         model.addAttribute("isLocalUser", isLocalUser);
         model.addAttribute("isOfficial", isOfficial);
         model.addAttribute("statuses", ComplaintStatus.values());
+        model.addAttribute("currentSort", sort);
         
         return "dashboard";
     }
@@ -233,6 +268,62 @@ public class ViewController {
         }
         
         return "redirect:/dashboard";
+    }
+
+    @PostMapping("/complaint/{complaintId}/upvote")
+    public String upvoteComplaint(@PathVariable("complaintId") int complaintId,
+                                  Authentication authentication,
+                                  RedirectAttributes redirectAttributes) {
+        
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return "redirect:/login";
+        }
+
+        try {
+            UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+            User user = userRepository.findUserByUsername(userDetails.getUsername())
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            
+            boolean upvoted = complaintUpvoteService.toggleUpvote(complaintId, user.getUserId());
+            String message = upvoted ? "Complaint upvoted successfully!" : "Upvote removed successfully!";
+            redirectAttributes.addFlashAttribute("success", message);
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", 
+                "Failed to upvote complaint: " + e.getMessage());
+        }
+        
+        return "redirect:/dashboard";
+    }
+
+    @GetMapping("/complaints/map")
+    @ResponseBody
+    public List<ComplaintMapDTO> getComplaintsForMap(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new AccessDeniedException("Authentication required");
+        }
+
+        // Only officials can view the map with all complaints
+        if (!hasRole(authentication, "ROLE_OFFICIAL")) {
+            throw new AccessDeniedException("Only OFFICIAL role can view the map");
+        }
+
+        List<ComplaintDTO> complaints = complaintService.getAllComplaints();
+        
+        // Convert to map DTOs, filtering out complaints without location
+        return complaints.stream()
+                .filter(c -> c.getLatitude() != null && c.getLongitude() != null)
+                .map(c -> {
+                    ComplaintMapDTO mapDTO = new ComplaintMapDTO();
+                    mapDTO.setComplaintId(c.getComplaintId());
+                    mapDTO.setLatitude(c.getLatitude());
+                    mapDTO.setLongitude(c.getLongitude());
+                    mapDTO.setCategory(c.getCategory() != null ? c.getCategory().name() : null);
+                    mapDTO.setDescription(c.getDescription());
+                    mapDTO.setStatus(c.getStatus() != null ? c.getStatus().name() : null);
+                    mapDTO.setUpvoteCount(c.getUpvoteCount() != null ? c.getUpvoteCount().intValue() : 0);
+                    return mapDTO;
+                })
+                .collect(Collectors.toList());
     }
 
     /**

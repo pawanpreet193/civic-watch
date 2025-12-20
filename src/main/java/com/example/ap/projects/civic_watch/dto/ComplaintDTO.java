@@ -40,5 +40,13 @@ public class ComplaintDTO {
     private String complainerUsername;
     private String complainerEmail;
     private String complainerContactNumber;
+    
+    // Upvote fields
+    private Long upvoteCount = 0L;
+    private Boolean hasUpvoted = false;
+    
+    // Location fields
+    private Double latitude;
+    private Double longitude;
 }
 
