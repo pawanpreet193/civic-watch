@@ -14,6 +14,6 @@ public class ComplaintMapDTO {
     private String category;
     private String description;
     private String status;
-    private Integer upvoteCount;
+
 }
 

@@ -1,12 +1,12 @@
 package com.example.ap.projects.civic_watch.controller;
 
 import com.example.ap.projects.civic_watch.dto.ComplaintDTO;
+import com.example.ap.projects.civic_watch.dto.ComplaintFilterDTO;
 import com.example.ap.projects.civic_watch.dto.ComplaintMapDTO;
 import com.example.ap.projects.civic_watch.dto.UserDTO;
 import com.example.ap.projects.civic_watch.entity.User;
 import com.example.ap.projects.civic_watch.repository.UserRepository;
 import com.example.ap.projects.civic_watch.service.ComplaintService;
-import com.example.ap.projects.civic_watch.service.ComplaintUpvoteService;
 import com.example.ap.projects.civic_watch.service.UserService;
 import com.example.ap.projects.civic_watch.utils.ComplaintCategory;
 import com.example.ap.projects.civic_watch.utils.ComplaintStatus;
@@ -26,9 +26,14 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -38,7 +43,6 @@ public class ViewController {
 
     private final UserService userService;
     private final ComplaintService complaintService;
-    private final ComplaintUpvoteService complaintUpvoteService;
     private final UserRepository userRepository;
 
     @GetMapping("/register")
@@ -105,8 +109,16 @@ public class ViewController {
     }
 
     @GetMapping("/dashboard")
-    public String showDashboard(@RequestParam(value = "sort", defaultValue = "newest") String sort,
-                               Model model, Authentication authentication) {
+    public String showDashboard(
+            @RequestParam(value = "sort", defaultValue = "newest") String sort,
+            @RequestParam(value = "category", required = false) String category,
+            @RequestParam(value = "status", required = false) String status,
+            @RequestParam(value = "startDate", required = false) String startDate,
+            @RequestParam(value = "endDate", required = false) String endDate,
+            @RequestParam(value = "keyword", required = false) String keyword,
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = "10") int size,
+            Model model, Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
             return "redirect:/login";
         }
@@ -118,59 +130,65 @@ public class ViewController {
         boolean isOfficial = hasRole(authentication, "ROLE_OFFICIAL");
         boolean isLocalUser = hasRole(authentication, "ROLE_LOCAL_USER");
         
-        List<ComplaintDTO> complaints;
-        
-        if (isOfficial) {
-            // Official can see all complaints
-            complaints = complaintService.getAllComplaints();
-        } else {
-            // Local user can only see their own complaints
-            complaints = complaintService.getComplaintsByUserId(user.getUserId());
+        // Build filter DTO
+        ComplaintFilterDTO filter = new ComplaintFilterDTO();
+        filter.setSortBy(sort);
+        if (category != null && !category.isEmpty()) {
+            try {
+                filter.setCategory(com.example.ap.projects.civic_watch.utils.ComplaintCategory.valueOf(category));
+            } catch (IllegalArgumentException e) {
+                // Invalid category, ignore
+            }
         }
-        
-        // Populate hasUpvoted for each complaint
-        for (ComplaintDTO complaint : complaints) {
-            complaint.setHasUpvoted(complaintUpvoteService.hasUserUpvoted(
-                complaint.getComplaintId(), 
-                user.getUserId()
-            ));
+        if (status != null && !status.isEmpty()) {
+            try {
+                filter.setStatus(ComplaintStatus.valueOf(status));
+            } catch (IllegalArgumentException e) {
+                // Invalid status, ignore
+            }
         }
-        
-        // Sort complaints based on sort parameter
-        switch (sort) {
-            case "oldest":
-                complaints.sort((a, b) -> {
-                    if (a.getCreatedAt() == null && b.getCreatedAt() == null) return 0;
-                    if (a.getCreatedAt() == null) return -1;
-                    if (b.getCreatedAt() == null) return 1;
-                    return a.getCreatedAt().compareTo(b.getCreatedAt());
-                });
-                break;
-            case "mostUpvoted":
-                complaints.sort((a, b) -> {
-                    long aCount = a.getUpvoteCount() != null ? a.getUpvoteCount() : 0L;
-                    long bCount = b.getUpvoteCount() != null ? b.getUpvoteCount() : 0L;
-                    return Long.compare(bCount, aCount); // Descending order
-                });
-                break;
-            case "newest":
-            default:
-                complaints.sort((a, b) -> {
-                    if (a.getCreatedAt() == null && b.getCreatedAt() == null) return 0;
-                    if (a.getCreatedAt() == null) return 1;
-                    if (b.getCreatedAt() == null) return -1;
-                    return b.getCreatedAt().compareTo(a.getCreatedAt());
-                });
-                break;
+        if (startDate != null && !startDate.isEmpty()) {
+            try {
+                filter.setStartDate(LocalDate.parse(startDate, DateTimeFormatter.ISO_LOCAL_DATE));
+            } catch (Exception e) {
+                // Invalid date, ignore
+            }
         }
+        if (endDate != null && !endDate.isEmpty()) {
+            try {
+                filter.setEndDate(LocalDate.parse(endDate, DateTimeFormatter.ISO_LOCAL_DATE));
+            } catch (Exception e) {
+                // Invalid date, ignore
+            }
+        }
+        filter.setKeyword(keyword);
+        
+        // Create pageable
+        Pageable pageable = PageRequest.of(page, size);
+        
+        // Fetch complaints with filters and pagination
+        Integer userId = isOfficial ? null : user.getUserId();
+        Page<ComplaintDTO> complaintPage = complaintService.getComplaintsWithFilters(filter, pageable, userId);
+
+        List<ComplaintDTO> complaints = complaintPage.getContent();
+
+
+
 
         model.addAttribute("user", user);
         model.addAttribute("complaints", complaints);
-        model.addAttribute("complaintCount", complaints.size());
+        model.addAttribute("complaintPage", complaintPage);
+        model.addAttribute("complaintCount", complaintPage.getTotalElements());
         model.addAttribute("isLocalUser", isLocalUser);
         model.addAttribute("isOfficial", isOfficial);
         model.addAttribute("statuses", ComplaintStatus.values());
+        model.addAttribute("categories", com.example.ap.projects.civic_watch.utils.ComplaintCategory.values());
         model.addAttribute("currentSort", sort);
+        model.addAttribute("currentCategory", category);
+        model.addAttribute("currentStatus", status);
+        model.addAttribute("currentStartDate", startDate);
+        model.addAttribute("currentEndDate", endDate);
+        model.addAttribute("currentKeyword", keyword);
         
         return "dashboard";
     }
@@ -270,30 +288,6 @@ public class ViewController {
         return "redirect:/dashboard";
     }
 
-    @PostMapping("/complaint/{complaintId}/upvote")
-    public String upvoteComplaint(@PathVariable("complaintId") int complaintId,
-                                  Authentication authentication,
-                                  RedirectAttributes redirectAttributes) {
-        
-        if (authentication == null || !authentication.isAuthenticated()) {
-            return "redirect:/login";
-        }
-
-        try {
-            UserDetails userDetails = (UserDetails) authentication.getPrincipal();
-            User user = userRepository.findUserByUsername(userDetails.getUsername())
-                    .orElseThrow(() -> new RuntimeException("User not found"));
-            
-            boolean upvoted = complaintUpvoteService.toggleUpvote(complaintId, user.getUserId());
-            String message = upvoted ? "Complaint upvoted successfully!" : "Upvote removed successfully!";
-            redirectAttributes.addFlashAttribute("success", message);
-        } catch (Exception e) {
-            redirectAttributes.addFlashAttribute("error", 
-                "Failed to upvote complaint: " + e.getMessage());
-        }
-        
-        return "redirect:/dashboard";
-    }
 
     @GetMapping("/complaints/map")
     @ResponseBody
@@ -320,7 +314,6 @@ public class ViewController {
                     mapDTO.setCategory(c.getCategory() != null ? c.getCategory().name() : null);
                     mapDTO.setDescription(c.getDescription());
                     mapDTO.setStatus(c.getStatus() != null ? c.getStatus().name() : null);
-                    mapDTO.setUpvoteCount(c.getUpvoteCount() != null ? c.getUpvoteCount().intValue() : 0);
                     return mapDTO;
                 })
                 .collect(Collectors.toList());

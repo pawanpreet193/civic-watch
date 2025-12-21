@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics - Civic Watch</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+          crossorigin=""/>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .header {
+            background: #fff;
+            border-radius: 16px;
+            padding: 20px 24px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .header h1 {
+            margin: 0;
+            color: #333;
+        }
+        .header a {
+            text-decoration: none;
+            color: #667eea;
+            font-weight: 600;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+            gap: 16px;
+        }
+        .card {
+            background: #fff;
+            border-radius: 16px;
+            padding: 16px;
+            box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+        }
+        .card h3 {
+            margin: 0 0 12px 0;
+        }
+        .stat {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #667eea;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        table th, table td {
+            padding: 8px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        .empty {
+            color: #888;
+            font-size: 0.95rem;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div>
+            <h1>Analytics Dashboard</h1>
+            <div style="color:#666;">Insights for officials</div>
+        </div>
+        <div>
+            <a th:href="@{/dashboard}">← Back to Dashboard</a>
+        </div>
+    </div>
+
+    <!-- Hidden data containers for JS parsing -->
+    <div id="categoryData" style="display:none;" th:each="item : ${categoryDistribution}"
+         th:data-label="${item.category}" th:data-count="${item.count}"></div>
+    <div id="statusData" style="display:none;" th:each="item : ${statusDistribution}"
+         th:data-label="${item.status}" th:data-count="${item.count}"></div>
+    <div id="trendData" style="display:none;" th:each="item : ${dailyTrend}"
+         th:data-date="${item.date}" th:data-count="${item.count}"></div>
+    <div id="locationData" style="display:none;" th:each="item : ${topLocations}"
+         th:data-lat="${item.latitude}" th:data-lon="${item.longitude}" th:data-count="${item.count}"></div>
+
+    <div class="grid">
+        <div class="card">
+            <h3>Complaints by Category</h3>
+            <canvas id="categoryChart" height="240"></canvas>
+        </div>
+        <div class="card">
+            <h3>Status Distribution</h3>
+            <canvas id="statusChart" height="240"></canvas>
+        </div>
+        <div class="card">
+            <h3>Complaint Trend (Daily)</h3>
+            <canvas id="trendChart" height="240"></canvas>
+        </div>
+        <div class="card">
+            <h3>Average Resolution Time</h3>
+            <div class="stat" th:text="${#numbers.formatDecimal(avgResolution.averageHours, 1, 'POINT', 1, 'POINT')} + ' hrs'">0.0 hrs</div>
+            <div style="color:#666; font-size:0.95rem;">Based on resolved complaints</div>
+        </div>
+        <div class="card">
+            <h3>Top 10 Locations (by complaints)</h3>
+            <table th:if="${topLocations != null and !topLocations.isEmpty()}">
+                <thead>
+                <tr><th>Lat</th><th>Lon</th><th>Count</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="loc : ${topLocations}">
+                    <td th:text="${loc.latitude}">0</td>
+                    <td th:text="${loc.longitude}">0</td>
+                    <td th:text="${loc.count}">0</td>
+                </tr>
+                </tbody>
+            </table>
+            <div class="empty" th:if="${topLocations == null or topLocations.isEmpty()}">No location data yet.</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function getData(containerId) {
+        return Array.from(document.querySelectorAll(`#${containerId}[data-label], #${containerId}[data-date], #${containerId}[data-lat]`))
+            .map(el => el.dataset);
+    }
+
+    // Category chart
+    const categoryItems = getData('categoryData');
+    new Chart(document.getElementById('categoryChart'), {
+        type: 'bar',
+        data: {
+            labels: categoryItems.map(i => i.label || 'Unknown'),
+            datasets: [{
+                label: 'Complaints',
+                data: categoryItems.map(i => Number(i.count || 0)),
+                backgroundColor: '#667eea'
+            }]
+        },
+        options: {plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}}}
+    });
+
+    // Status chart
+    const statusItems = getData('statusData');
+    new Chart(document.getElementById('statusChart'), {
+        type: 'pie',
+        data: {
+            labels: statusItems.map(i => i.label || 'Unknown'),
+            datasets: [{
+                data: statusItems.map(i => Number(i.count || 0)),
+                backgroundColor: ['#667eea', '#74b9ff', '#00b894']
+            }]
+        }
+    });
+
+    // Trend chart
+    const trendItems = getData('trendData');
+    new Chart(document.getElementById('trendChart'), {
+        type: 'line',
+        data: {
+            labels: trendItems.map(i => i.date),
+            datasets: [{
+                label: 'Complaints',
+                data: trendItems.map(i => Number(i.count || 0)),
+                borderColor: '#667eea',
+                tension: 0.2,
+                fill: false
+            }]
+        },
+        options: {scales:{y:{beginAtZero:true}}}
+    });
+</script>
+</body>
+</html>
+

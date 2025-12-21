@@ -442,7 +442,10 @@
             </div>
             <div class="user-info">
                 <div class="username" th:text="${user.username}">Username</div>
-                <a th:href="@{/logout}" class="logout-link">Logout</a>
+                <div style="display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap;">
+                    <a th:if="${isOfficial}" th:href="@{/admin/analytics}" class="logout-link" style="color: #00b894;">Analytics</a>
+                    <a th:href="@{/logout}" class="logout-link">Logout</a>
+                </div>
             </div>
         </div>
 
@@ -476,14 +479,76 @@
                 <a th:if="${isLocalUser}" th:href="@{/complaint}" class="add-complaint-btn" title="Create New Complaint">+</a>
             </div>
 
-            <!-- Sort Options -->
-            <div class="sort-options">
-                <label class="sort-label" for="sortBy">Sort by:</label>
-                <select id="sortBy" class="sort-select" onchange="window.location.href='?sort=' + this.value">
-                    <option value="newest" th:selected="${currentSort == 'newest'}">Newest First</option>
-                    <option value="oldest" th:selected="${currentSort == 'oldest'}">Oldest First</option>
-                    <option value="mostUpvoted" th:selected="${currentSort == 'mostUpvoted'}">Most Upvoted</option>
-                </select>
+            <!-- Filters Section -->
+            <div th:if="${isOfficial}" class="filters-section" style="background: #f8f9fa; padding: 20px; border-radius: 12px; margin-bottom: 20px;">
+                <h3 style="margin: 0 0 15px 0; color: #333; font-size: 1.1rem;">Filters</h3>
+                <form method="get" action="/dashboard" id="filterForm">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 15px;">
+                        <!-- Category Filter -->
+                        <div>
+                            <label for="category" style="display: block; margin-bottom: 5px; font-size: 0.85rem; color: #666;">Category</label>
+                            <select id="category" name="category" class="filter-input" style="width: 100%; padding: 8px; border: 2px solid #e0e0e0; border-radius: 8px;">
+                                <option value="">All Categories</option>
+                                <option th:each="cat : ${categories}" 
+                                        th:value="${cat.name()}" 
+                                        th:selected="${currentCategory == cat.name()}"
+                                        th:text="${#strings.replace(cat.name(), '_', ' ')}"></option>
+                            </select>
+                        </div>
+
+                        <!-- Status Filter -->
+                        <div>
+                            <label for="status" style="display: block; margin-bottom: 5px; font-size: 0.85rem; color: #666;">Status</label>
+                            <select id="status" name="status" class="filter-input" style="width: 100%; padding: 8px; border: 2px solid #e0e0e0; border-radius: 8px;">
+                                <option value="">All Statuses</option>
+                                <option th:each="stat : ${statuses}" 
+                                        th:value="${stat.name()}" 
+                                        th:selected="${currentStatus == stat.name()}"
+                                        th:text="${#strings.replace(stat.name(), '_', ' ')}"></option>
+                            </select>
+                        </div>
+
+                        <!-- Start Date Filter -->
+                        <div>
+                            <label for="startDate" style="display: block; margin-bottom: 5px; font-size: 0.85rem; color: #666;">Start Date</label>
+                            <input type="date" id="startDate" name="startDate" 
+                                   th:value="${currentStartDate}"
+                                   class="filter-input" style="width: 100%; padding: 8px; border: 2px solid #e0e0e0; border-radius: 8px;">
+                        </div>
+
+                        <!-- End Date Filter -->
+                        <div>
+                            <label for="endDate" style="display: block; margin-bottom: 5px; font-size: 0.85rem; color: #666;">End Date</label>
+                            <input type="date" id="endDate" name="endDate" 
+                                   th:value="${currentEndDate}"
+                                   class="filter-input" style="width: 100%; padding: 8px; border: 2px solid #e0e0e0; border-radius: 8px;">
+                        </div>
+
+                        <!-- Keyword Search -->
+                        <div>
+                            <label for="keyword" style="display: block; margin-bottom: 5px; font-size: 0.85rem; color: #666;">Search Description</label>
+                            <input type="text" id="keyword" name="keyword" 
+                                   th:value="${currentKeyword}"
+                                   placeholder="Search in description..."
+                                   class="filter-input" style="width: 100%; padding: 8px; border: 2px solid #e0e0e0; border-radius: 8px;">
+                        </div>
+                    </div>
+
+                    <!-- Sort Options -->
+                    <div class="sort-options" style="margin-bottom: 15px;">
+                        <label class="sort-label" for="sortBy">Sort by:</label>
+                        <select id="sortBy" name="sort" class="sort-select">
+                            <option value="newest" th:selected="${currentSort == 'newest'}">Newest First</option>
+                            <option value="oldest" th:selected="${currentSort == 'oldest'}">Oldest First</option>
+                        </select>
+                    </div>
+
+                    <!-- Filter Buttons -->
+                    <div style="display: flex; gap: 10px;">
+                        <button type="submit" class="btn btn-primary" style="width: auto; padding: 10px 20px; margin: 0;">Apply Filters</button>
+                        <a th:href="@{/dashboard}" class="btn btn-secondary" style="width: auto; padding: 10px 20px; margin: 0; text-decoration: none; display: inline-block;">Clear Filters</a>
+                    </div>
+                </form>
             </div>
 
             <div class="complaints-list" id="complaintsList" th:if="${complaints != null and !complaints.isEmpty()}">
@@ -544,23 +609,6 @@
                         <span th:text="${#lists.size(complaint.photos)} + ' photo(s)'">Photos</span>
                     </div>
 
-                    <!-- Upvote Section -->
-                    <div class="upvote-section">
-                        <form th:action="@{/complaint/{id}/upvote(id=${complaint.complaintId})}" method="post" style="margin: 0;">
-                            <button type="submit" 
-                                    class="upvote-btn"
-                                    th:classappend="${complaint.hasUpvoted ? 'upvoted' : ''}"
-                                    th:title="${complaint.hasUpvoted ? 'Remove upvote' : 'Upvote this complaint'}">
-                                <span th:text="${complaint.hasUpvoted ? '👍' : '👍'}">👍</span>
-                                <span th:text="${complaint.hasUpvoted ? 'Upvoted' : 'Upvote'}">Upvote</span>
-                            </button>
-                        </form>
-                        <div class="upvote-count">
-                            <span class="icon">👍</span>
-                            <span th:text="${complaint.upvoteCount != null ? complaint.upvoteCount : 0}">0</span>
-                            <span>upvote<span th:if="${complaint.upvoteCount != null and complaint.upvoteCount != 1}">s</span></span>
-                        </div>
-                    </div>
 
                     <!-- Official View: Status Update Form -->
                     <div class="status-update-form" th:if="${isOfficial}">
@@ -579,8 +627,75 @@
 
             <div class="empty-state" th:if="${complaints == null or complaints.isEmpty()}">
                 <div class="empty-state-icon">📋</div>
-                <h3>No Complaints Yet</h3>
-                <p>Start by creating your first complaint using the + button above</p>
+                <h3>No Complaints Found</h3>
+                <p th:if="${currentKeyword != null or currentCategory != null or currentStatus != null}">
+                    Try adjusting your filters or <a th:href="@{/dashboard}" style="color: #667eea;">clear all filters</a>
+                </p>
+                <p th:if="${currentKeyword == null and currentCategory == null and currentStatus == null}">
+                    Start by creating your first complaint using the + button above
+                </p>
+            </div>
+
+            <!-- Pagination Controls -->
+            <div th:if="${complaintPage != null and complaintPage.totalPages > 1}" 
+                 class="pagination" 
+                 style="margin-top: 30px; display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <div style="color: #666; font-size: 0.9rem;">
+                    Showing <span th:text="${complaintPage.number * complaintPage.size + 1}">1</span> - 
+                    <span th:text="${complaintPage.number * complaintPage.size + complaintPage.numberOfElements}">10</span> 
+                    of <span th:text="${complaintPage.totalElements}">0</span> complaints
+                </div>
+                
+                <div style="display: flex; gap: 5px;">
+                    <!-- First Page -->
+                    <a th:if="${complaintPage.hasPrevious()}" 
+                       th:href="@{/dashboard(sort=${currentSort}, category=${currentCategory}, status=${currentStatus}, startDate=${currentStartDate}, endDate=${currentEndDate}, keyword=${currentKeyword}, page=0, size=10)}"
+                       class="pagination-btn" 
+                       style="padding: 8px 12px; border: 2px solid #e0e0e0; border-radius: 8px; text-decoration: none; color: #667eea; background: white;">
+                        ««
+                    </a>
+                    
+                    <!-- Previous Page -->
+                    <a th:if="${complaintPage.hasPrevious()}" 
+                       th:href="@{/dashboard(sort=${currentSort}, category=${currentCategory}, status=${currentStatus}, startDate=${currentStartDate}, endDate=${currentEndDate}, keyword=${currentKeyword}, page=${complaintPage.number - 1}, size=10)}"
+                       class="pagination-btn" 
+                       style="padding: 8px 12px; border: 2px solid #e0e0e0; border-radius: 8px; text-decoration: none; color: #667eea; background: white;">
+                        « Previous
+                    </a>
+                    
+                    <!-- Page Numbers -->
+                    <span th:each="pageNum : ${#numbers.sequence(0, complaintPage.totalPages - 1)}">
+                        <a th:if="${pageNum == complaintPage.number}" 
+                           class="pagination-btn active" 
+                           style="padding: 8px 12px; border: 2px solid #667eea; border-radius: 8px; text-decoration: none; color: white; background: #667eea; font-weight: 600;"
+                           th:text="${pageNum + 1}">1</a>
+                        <a th:if="${pageNum != complaintPage.number and (pageNum <= 2 or pageNum >= complaintPage.totalPages - 3 or (pageNum >= complaintPage.number - 1 and pageNum <= complaintPage.number + 1))}" 
+                           th:href="@{/dashboard(sort=${currentSort}, category=${currentCategory}, status=${currentStatus}, startDate=${currentStartDate}, endDate=${currentEndDate}, keyword=${currentKeyword}, page=${pageNum}, size=10)}"
+                           class="pagination-btn" 
+                           style="padding: 8px 12px; border: 2px solid #e0e0e0; border-radius: 8px; text-decoration: none; color: #667eea; background: white;"
+                           th:text="${pageNum + 1}">1</a>
+                        <span th:if="${pageNum == 3 and complaintPage.number > 4}" 
+                              style="padding: 8px 4px; color: #666;">...</span>
+                        <span th:if="${pageNum == complaintPage.totalPages - 4 and complaintPage.number < complaintPage.totalPages - 5}" 
+                              style="padding: 8px 4px; color: #666;">...</span>
+                    </span>
+                    
+                    <!-- Next Page -->
+                    <a th:if="${complaintPage.hasNext()}" 
+                       th:href="@{/dashboard(sort=${currentSort}, category=${currentCategory}, status=${currentStatus}, startDate=${currentStartDate}, endDate=${currentEndDate}, keyword=${currentKeyword}, page=${complaintPage.number + 1}, size=10)}"
+                       class="pagination-btn" 
+                       style="padding: 8px 12px; border: 2px solid #e0e0e0; border-radius: 8px; text-decoration: none; color: #667eea; background: white;">
+                        Next »
+                    </a>
+                    
+                    <!-- Last Page -->
+                    <a th:if="${complaintPage.hasNext()}" 
+                       th:href="@{/dashboard(sort=${currentSort}, category=${currentCategory}, status=${currentStatus}, startDate=${currentStartDate}, endDate=${currentEndDate}, keyword=${currentKeyword}, page=${complaintPage.totalPages - 1}, size=10)}"
+                       class="pagination-btn" 
+                       style="padding: 8px 12px; border: 2px solid #e0e0e0; border-radius: 8px; text-decoration: none; color: #667eea; background: white;">
+                        »»
+                    </a>
+                </div>
             </div>
         </div>
     </div>
@@ -623,7 +738,7 @@
                                 <h4 style="margin: 0 0 10px 0; color: #667eea;">Complaint #${complaint.complaintId}</h4>
                                 <p style="margin: 5px 0;"><strong>Category:</strong> ${complaint.category || 'N/A'}</p>
                                 <p style="margin: 5px 0;"><strong>Status:</strong> ${complaint.status || 'N/A'}</p>
-                                <p style="margin: 5px 0;"><strong>Upvotes:</strong> ${complaint.upvoteCount || 0}</p>
+
                                 ${complaint.description ? `<p style="margin: 5px 0; font-size: 0.9rem; color: #666;">${complaint.description.substring(0, 100)}${complaint.description.length > 100 ? '...' : ''}</p>` : ''}
                             </div>
                         `;
